@@ -1,10 +1,13 @@
 import { useState, useRef, useEffect } from 'react';
+import { useQuery } from '@animaapp/playground-react-sdk';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Bot, User, Send, AlertTriangle, Info } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Bot, User, Send, AlertTriangle, Info, AlertCircle } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { useToast } from '@/hooks/use-toast';
 
 type Message = {
   id: string;
@@ -15,6 +18,7 @@ type Message = {
 
 export default function AIChat() {
   const { t } = useLanguage();
+  const { toast } = useToast();
   const [messages, setMessages] = useState<Message[]>([
     {
       id: '1',
@@ -27,6 +31,14 @@ export default function AIChat() {
   const [isThinking, setIsThinking] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
+  // Fetch AI configuration
+  const { data: aiConfigs, isPending: isLoadingConfig } = useQuery('AIConfig', {
+    where: { isActive: true },
+    limit: 1
+  });
+
+  const aiConfig = aiConfigs && aiConfigs.length > 0 ? aiConfigs[0] : null;
+
   useEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollIntoView({ behavior: 'smooth' });
@@ -35,6 +47,16 @@ export default function AIChat() {
 
   const handleSend = async () => {
     if (!input.trim()) return;
+
+    // Check if AI is configured
+    if (!aiConfig || !aiConfig.apiKey) {
+      toast({
+        title: 'AI Not Configured',
+        description: 'Please configure AI settings in the Settings page first.',
+        variant: 'destructive',
+      });
+      return;
+    }
 
     const userMessage: Message = {
       id: Date.now().toString(),
@@ -47,21 +69,18 @@ export default function AIChat() {
     setInput('');
     setIsThinking(true);
 
-    // Simulate AI Response (Mock)
-    setTimeout(() => {
+    try {
+      // Call the appropriate AI API based on provider
       let responseContent = '';
-      const lowerInput = userMessage.content.toLowerCase();
 
-      if (lowerInput.includes('harga') || lowerInput.includes('price')) {
-        responseContent = "Harga LCD iPhone 11 Pro Original adalah Rp 1.850.000 (Stok: 3 unit).";
-      } else if (lowerInput.includes('stok') || lowerInput.includes('stock')) {
-        responseContent = "Stok Baterai Samsung S21 saat ini tersedia 5 unit di Gudang Pusat.";
-      } else if (lowerInput.includes('rusak') || lowerInput.includes('fix') || lowerInput.includes('bantu')) {
-        responseContent = "Untuk masalah tersebut, coba cek konektor fleksibel terlebih dahulu. Jika masih bermasalah, kemungkinan IC Power perlu diganti.";
-      } else if (lowerInput.includes('ubah') || lowerInput.includes('hapus') || lowerInput.includes('delete')) {
-        responseContent = "Maaf, saya tidak memiliki akses untuk mengubah data atau menghapus sistem. Saya hanya dapat memberikan informasi.";
+      if (aiConfig.provider === 'openai') {
+        responseContent = await callOpenAI(userMessage.content, aiConfig);
+      } else if (aiConfig.provider === 'gemini') {
+        responseContent = await callGemini(userMessage.content, aiConfig);
+      } else if (aiConfig.provider === 'claude') {
+        responseContent = await callClaude(userMessage.content, aiConfig);
       } else {
-        responseContent = "Maaf, saya hanya dapat membantu informasi harga, stok, dan bantuan teknisi.";
+        throw new Error('Unsupported AI provider');
       }
 
       const aiMessage: Message = {
@@ -72,8 +91,114 @@ export default function AIChat() {
       };
 
       setMessages(prev => [...prev, aiMessage]);
+    } catch (error) {
+      console.error('AI API Error:', error);
+      
+      const errorMessage: Message = {
+        id: (Date.now() + 1).toString(),
+        role: 'assistant',
+        content: `Sorry, I encountered an error: ${error instanceof Error ? error.message : 'Unknown error'}. Please check your API configuration in Settings.`,
+        timestamp: new Date(),
+      };
+
+      setMessages(prev => [...prev, errorMessage]);
+      
+      toast({
+        title: 'AI Error',
+        description: 'Failed to get AI response. Please check your configuration.',
+        variant: 'destructive',
+      });
+    } finally {
       setIsThinking(false);
-    }, 1500);
+    }
+  };
+
+  // OpenAI API call
+  const callOpenAI = async (message: string, config: any): Promise<string> => {
+    const response = await fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${config.apiKey}`,
+      },
+      body: JSON.stringify({
+        model: config.modelName || 'gpt-4',
+        messages: [
+          { role: 'system', content: config.systemPrompt },
+          { role: 'user', content: message }
+        ],
+        temperature: 0.7,
+        max_tokens: 500,
+      }),
+    });
+
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.error?.message || 'OpenAI API request failed');
+    }
+
+    const data = await response.json();
+    return data.choices[0]?.message?.content || 'No response from AI';
+  };
+
+  // Google Gemini API call
+  const callGemini = async (message: string, config: any): Promise<string> => {
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${config.modelName || 'gemini-pro'}:generateContent?key=${config.apiKey}`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          contents: [{
+            parts: [{
+              text: `${config.systemPrompt}\n\nUser: ${message}`
+            }]
+          }],
+          generationConfig: {
+            temperature: 0.7,
+            maxOutputTokens: 500,
+          },
+        }),
+      }
+    );
+
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.error?.message || 'Gemini API request failed');
+    }
+
+    const data = await response.json();
+    return data.candidates[0]?.content?.parts[0]?.text || 'No response from AI';
+  };
+
+  // Anthropic Claude API call
+  const callClaude = async (message: string, config: any): Promise<string> => {
+    const response = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': config.apiKey,
+        'anthropic-version': '2023-06-01',
+      },
+      body: JSON.stringify({
+        model: config.modelName || 'claude-3-opus-20240229',
+        max_tokens: 500,
+        system: config.systemPrompt,
+        messages: [
+          { role: 'user', content: message }
+        ],
+      }),
+    });
+
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.error?.message || 'Claude API request failed');
+    }
+
+    const data = await response.json();
+    return data.content[0]?.text || 'No response from AI';
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -105,9 +230,26 @@ export default function AIChat() {
       {/* Chat Container */}
       <Card className="flex-1 flex flex-col bg-card border-border overflow-hidden shadow-lg">
         {/* System Banner */}
-        <div className="bg-muted/50 p-3 border-b border-border flex items-center justify-center gap-2 text-xs text-muted-foreground">
-          <Info className="w-3 h-3" />
-          <span>System: Connected to Toko A API (Read-Only Mode)</span>
+        <div className="bg-muted/50 p-3 border-b border-border flex items-center justify-between gap-2 text-xs text-muted-foreground px-4">
+          <div className="flex items-center gap-2">
+            <Info className="w-3 h-3" />
+            <span>
+              {isLoadingConfig ? 'Loading AI configuration...' : 
+               aiConfig ? `AI Provider: ${aiConfig.provider.toUpperCase()} (${aiConfig.modelName})` : 
+               'AI not configured'}
+            </span>
+          </div>
+          {aiConfig && (
+            <Badge variant="outline" className="text-[10px] py-0">
+              {aiConfig.isActive ? 'Active' : 'Inactive'}
+            </Badge>
+          )}
+          {!aiConfig && !isLoadingConfig && (
+            <Badge variant="destructive" className="text-[10px] py-0 flex items-center gap-1">
+              <AlertCircle className="w-3 h-3" />
+              Not Configured
+            </Badge>
+          )}
         </div>
 
         {/* Messages Area */}
