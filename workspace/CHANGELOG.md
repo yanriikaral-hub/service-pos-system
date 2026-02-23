@@ -18,6 +18,13 @@ You MUST maintain this file to track your work across messages. This is NON-NEGO
 </instructions>
 
 <changelog>
+### [2026-02-20] — Project Restructure & Auth Removal
+- Removed login/auth system per user request - app now loads directly to Dashboard
+- Simplified App.tsx: removed ProtectedRoute, AuthProvider, Login/Signup routes
+- Updated TopNavBar.tsx: removed auth-related code, all menu items now accessible
+- Added StoreSetting entity to database for store configuration persistence
+- All 11 menu items functional: Dashboard, Orders, Customers, Inventory, Services, Staff, Warranty, Expenses, Reports, AI Chat, Settings
+
 ### [2026-02-19] — AI Config UI Implementation
 - Created Textarea component (src/components/ui/textarea.tsx) for system prompt input
 - Added AI Config section to Settings.tsx with provider selection (OpenAI/Gemini/Claude)

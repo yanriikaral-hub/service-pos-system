@@ -41,4 +41,17 @@ CRITICAL: Keep this file under 300 lines. You are allowed to summarize, change t
 
 ## Decisions
 
-<!-- New entries go here, newest first -->
+### [2026-02-20] — Remove Authentication System
+**Status:** Accepted
+**Context:** User explicitly requested no login system - app should load directly to Dashboard.
+**Decision:** Removed ProtectedRoute, AuthProvider, Login/Signup pages. All routes now accessible without authentication.
+**Alternatives Considered:**
+- Keep auth but auto-login: Adds complexity without benefit
+- Role-based access: Not needed for single-user/kiosk deployment
+**Consequences:** Simpler codebase, faster load time, but no user-specific data isolation.
+
+### [2026-02-20] — StoreSetting Entity for Configuration
+**Status:** Accepted
+**Context:** Settings page needed database persistence for store info (name, address, phone, etc.)
+**Decision:** Created StoreSetting entity with fields: storeName, address, phone, email, footerNote
+**Consequences:** Store configuration persists across sessions and can be used in invoice printing.

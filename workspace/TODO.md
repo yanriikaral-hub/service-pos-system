@@ -19,11 +19,16 @@ Rules:
 <!-- Add tasks here only when there are real next steps. -->
 
 <todo>
-Integrate real AI API into AIChat.tsx
-Replace mock responses with actual API calls using stored config from AIConfig entity
+Add sample data seeding
+Create initial data for Services, Products, and Staff to demonstrate app functionality
 </todo>
 
 <todo>
-Add AI conversation persistence
-Save and load chat history using AIConversation entity for each user
+Implement print invoice functionality
+Add actual print/PDF generation for order receipts in OrderDetailDrawer
+</todo>
+
+<todo>
+Add dashboard real-time data
+Connect Dashboard metrics to actual Order/Customer/Staff data from database
 </todo>

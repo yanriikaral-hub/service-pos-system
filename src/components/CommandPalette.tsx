@@ -8,7 +8,20 @@ import {
   CommandItem,
   CommandList,
 } from '@/components/ui/command';
-import { FileText, Users, UserCircle, BarChart3, Plus, Package, ShieldCheck, TrendingDown } from 'lucide-react';
+import {
+  LayoutDashboard,
+  FileText,
+  Users,
+  Package,
+  Wrench,
+  UserCircle,
+  ShieldCheck,
+  TrendingDown,
+  BarChart3,
+  Bot,
+  Settings,
+  Plus,
+} from 'lucide-react';
 
 interface CommandPaletteProps {
   open: boolean;
@@ -30,59 +43,42 @@ export default function CommandPalette({ open, onOpenChange }: CommandPalettePro
     return () => document.removeEventListener('keydown', down);
   }, [open, onOpenChange]);
 
-  const handleSelect = (path: string) => {
-    navigate(path);
+  const runCommand = (command: () => void) => {
     onOpenChange(false);
+    command();
   };
+
+  const navigationItems = [
+    { icon: <LayoutDashboard className="w-4 h-4" />, label: 'Dashboard', path: '/' },
+    { icon: <FileText className="w-4 h-4" />, label: 'Orders', path: '/orders' },
+    { icon: <Plus className="w-4 h-4" />, label: 'New Order', path: '/orders/new' },
+    { icon: <Users className="w-4 h-4" />, label: 'Customers', path: '/customers' },
+    { icon: <Package className="w-4 h-4" />, label: 'Inventory / Sparepart', path: '/inventory' },
+    { icon: <Wrench className="w-4 h-4" />, label: 'Services', path: '/services' },
+    { icon: <UserCircle className="w-4 h-4" />, label: 'Staff', path: '/staff' },
+    { icon: <ShieldCheck className="w-4 h-4" />, label: 'Warranty', path: '/warranty' },
+    { icon: <TrendingDown className="w-4 h-4" />, label: 'Expenses', path: '/expenses' },
+    { icon: <BarChart3 className="w-4 h-4" />, label: 'Reports', path: '/reports' },
+    { icon: <Bot className="w-4 h-4" />, label: 'AI Assistant', path: '/ai-chat' },
+    { icon: <Settings className="w-4 h-4" />, label: 'Settings', path: '/settings' },
+  ];
 
   return (
     <CommandDialog open={open} onOpenChange={onOpenChange}>
-      <CommandInput placeholder="Search orders, customers, services..." className="text-foreground" />
+      <CommandInput placeholder="Type a command or search..." />
       <CommandList>
-        <CommandEmpty className="text-muted-foreground">No results found.</CommandEmpty>
-        <CommandGroup heading="Navigation" className="text-foreground">
-          <CommandItem onSelect={() => handleSelect('/')} className="text-foreground cursor-pointer">
-            <BarChart3 className="mr-2 w-4 h-4" />
-            <span>Dashboard</span>
-          </CommandItem>
-          <CommandItem onSelect={() => handleSelect('/orders')} className="text-foreground cursor-pointer">
-            <FileText className="mr-2 w-4 h-4" />
-            <span>Orders</span>
-          </CommandItem>
-          <CommandItem onSelect={() => handleSelect('/customers')} className="text-foreground cursor-pointer">
-            <Users className="mr-2 w-4 h-4" />
-            <span>Customers</span>
-          </CommandItem>
-          <CommandItem onSelect={() => handleSelect('/inventory')} className="text-foreground cursor-pointer">
-            <Package className="mr-2 w-4 h-4" />
-            <span>Inventory</span>
-          </CommandItem>
-          <CommandItem onSelect={() => handleSelect('/services')} className="text-foreground cursor-pointer">
-            <FileText className="mr-2 w-4 h-4" />
-            <span>Services Catalog</span>
-          </CommandItem>
-          <CommandItem onSelect={() => handleSelect('/staff')} className="text-foreground cursor-pointer">
-            <UserCircle className="mr-2 w-4 h-4" />
-            <span>Staff</span>
-          </CommandItem>
-          <CommandItem onSelect={() => handleSelect('/reports')} className="text-foreground cursor-pointer">
-            <BarChart3 className="mr-2 w-4 h-4" />
-            <span>Reports</span>
-          </CommandItem>
-          <CommandItem onSelect={() => handleSelect('/warranty')} className="text-foreground cursor-pointer">
-            <ShieldCheck className="mr-2 w-4 h-4" />
-            <span>Warranty</span>
-          </CommandItem>
-          <CommandItem onSelect={() => handleSelect('/expenses')} className="text-foreground cursor-pointer">
-            <TrendingDown className="mr-2 w-4 h-4" />
-            <span>Expenses</span>
-          </CommandItem>
-        </CommandGroup>
-        <CommandGroup heading="Actions" className="text-foreground">
-          <CommandItem onSelect={() => handleSelect('/orders/new')} className="text-foreground cursor-pointer">
-            <Plus className="mr-2 w-4 h-4" />
-            <span>Create New Order</span>
-          </CommandItem>
+        <CommandEmpty>No results found.</CommandEmpty>
+        <CommandGroup heading="Navigation">
+          {navigationItems.map((item) => (
+            <CommandItem
+              key={item.path}
+              onSelect={() => runCommand(() => navigate(item.path))}
+              className="cursor-pointer"
+            >
+              {item.icon}
+              <span className="ml-2">{item.label}</span>
+            </CommandItem>
+          ))}
         </CommandGroup>
       </CommandList>
     </CommandDialog>

@@ -1,20 +1,12 @@
 import { useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { 
-  Search, Bell, User, Menu, X, LogOut, 
+  Search, Bell, Menu,
   LayoutDashboard, FileText, Users, Package, Wrench, 
-  UserCircle, ShieldCheck, TrendingDown, BarChart3, Bot, Shield,
-  PlusCircle, MoreHorizontal
+  UserCircle, ShieldCheck, TrendingDown, BarChart3, Bot,
+  PlusCircle, MoreHorizontal, Settings
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import {
   Tooltip,
   TooltipContent,
@@ -31,46 +23,30 @@ import {
 import CommandPalette from './CommandPalette';
 import LanguageSwitcher from './LanguageSwitcher';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { useToast } from '@/hooks/use-toast';
-import { useAuth } from '@/contexts/AuthContext';
 
 export default function TopNavBar() {
   const [isCommandOpen, setIsCommandOpen] = useState(false);
   const location = useLocation();
-  const navigate = useNavigate();
   const { t } = useLanguage();
-  const { toast } = useToast();
-  const { user, logout, hasPermission } = useAuth();
 
-  // Define all possible nav items with their required feature ID
-  const allNavItems = [
-    { path: '/', label: t('nav.dashboard'), icon: <LayoutDashboard className="w-5 h-5" />, featureId: 'feat-1' },
-    { path: '/orders', label: t('nav.orders'), icon: <FileText className="w-5 h-5" />, featureId: 'feat-2' },
-    { path: '/customers', label: t('nav.customers'), icon: <Users className="w-5 h-5" />, featureId: 'feat-4' },
-    { path: '/inventory', label: t('nav.inventory'), icon: <Package className="w-5 h-5" />, featureId: 'feat-2' }, // Assuming inventory is part of orders/core
-    { path: '/services', label: 'Services', icon: <Wrench className="w-5 h-5" />, featureId: 'feat-2' },
-    { path: '/staff', label: t('nav.staff'), icon: <UserCircle className="w-5 h-5" />, featureId: 'feat-5' },
-    { path: '/warranty', label: 'Warranty', icon: <ShieldCheck className="w-5 h-5" />, featureId: 'feat-2' },
-    { path: '/expenses', label: 'Expenses', icon: <TrendingDown className="w-5 h-5" />, featureId: 'feat-6' },
-    { path: '/reports', label: t('nav.reports'), icon: <BarChart3 className="w-5 h-5" />, featureId: 'feat-6' },
-    { path: '/ai-chat', label: 'AI Assistant', icon: <Bot className="w-5 h-5" />, featureId: 'feat-1' },
-    { path: '/rbac', label: 'RBAC', icon: <Shield className="w-5 h-5" />, featureId: 'feat-7' },
+  // All navigation items - no permission checks needed
+  const navItems = [
+    { path: '/', label: t('nav.dashboard'), icon: <LayoutDashboard className="w-5 h-5" /> },
+    { path: '/orders', label: t('nav.orders'), icon: <FileText className="w-5 h-5" /> },
+    { path: '/customers', label: t('nav.customers'), icon: <Users className="w-5 h-5" /> },
+    { path: '/inventory', label: 'Sparepart', icon: <Package className="w-5 h-5" /> },
+    { path: '/services', label: 'Services', icon: <Wrench className="w-5 h-5" /> },
+    { path: '/staff', label: t('nav.staff'), icon: <UserCircle className="w-5 h-5" /> },
+    { path: '/warranty', label: 'Warranty', icon: <ShieldCheck className="w-5 h-5" /> },
+    { path: '/expenses', label: 'Expenses', icon: <TrendingDown className="w-5 h-5" /> },
+    { path: '/reports', label: t('nav.reports'), icon: <BarChart3 className="w-5 h-5" /> },
+    { path: '/ai-chat', label: 'AI Assistant', icon: <Bot className="w-5 h-5" /> },
+    { path: '/settings', label: t('nav.settings'), icon: <Settings className="w-5 h-5" /> },
   ];
-
-  // Filter items based on permissions
-  const navItems = allNavItems.filter(item => hasPermission(item.featureId));
 
   const isActive = (path: string) => {
     if (path === '/') return location.pathname === '/';
     return location.pathname.startsWith(path);
-  };
-
-  const handleLogout = () => {
-    logout();
-    toast({
-      title: t('common.success'),
-      description: 'Logged out successfully',
-    });
   };
 
   return (
@@ -155,44 +131,6 @@ export default function TopNavBar() {
             >
               <Bell className="w-5 h-5" />
             </Button>
-
-            {/* User Menu */}
-            {user ? (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="bg-transparent text-primary-foreground hover:bg-primary-foreground/10"
-                  >
-                    <User className="w-5 h-5" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-56 bg-popover text-popover-foreground border-border">
-                  <DropdownMenuLabel className="text-foreground">
-                    <div className="flex flex-col">
-                      <span>{user.fullName}</span>
-                      <span className="text-xs text-muted-foreground font-normal">{user.divisionName}</span>
-                    </div>
-                  </DropdownMenuLabel>
-                  <DropdownMenuSeparator className="bg-border" />
-                  <DropdownMenuItem className="text-foreground cursor-pointer hover:bg-muted">{t('nav.profile')}</DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => navigate('/settings')} className="text-foreground cursor-pointer hover:bg-muted">{t('nav.settings')}</DropdownMenuItem>
-                  <DropdownMenuSeparator className="bg-border" />
-                  <DropdownMenuItem onClick={handleLogout} className="text-foreground cursor-pointer hover:bg-muted">
-                    <LogOut className="w-4 h-4 mr-2" />
-                    {t('nav.logout')}
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            ) : (
-              <Button
-                onClick={() => navigate('/login')}
-                className="hidden sm:flex bg-accent text-accent-foreground hover:bg-accent/90 font-normal"
-              >
-                {t('nav.login')}
-              </Button>
-            )}
           </div>
         </div>
       </header>
@@ -200,7 +138,7 @@ export default function TopNavBar() {
       {/* Mobile Bottom Navigation Bar */}
       <div className="lg:hidden fixed bottom-0 left-0 right-0 z-50 bg-card border-t border-border pb-safe">
         <div className="flex justify-around items-center h-16 px-2">
-          {/* Always show Home */}
+          {/* Home */}
           <Link 
             to="/" 
             className={`flex flex-col items-center justify-center w-full h-full space-y-1 ${
@@ -211,42 +149,36 @@ export default function TopNavBar() {
             <span className="text-[10px] font-medium">Home</span>
           </Link>
           
-          {/* Show Orders if permitted */}
-          {hasPermission('feat-2') && (
-            <Link 
-              to="/orders" 
-              className={`flex flex-col items-center justify-center w-full h-full space-y-1 ${
-                isActive('/orders') ? 'text-primary' : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              <FileText className="w-5 h-5" />
-              <span className="text-[10px] font-medium">Orders</span>
-            </Link>
-          )}
+          {/* Orders */}
+          <Link 
+            to="/orders" 
+            className={`flex flex-col items-center justify-center w-full h-full space-y-1 ${
+              isActive('/orders') ? 'text-primary' : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            <FileText className="w-5 h-5" />
+            <span className="text-[10px] font-medium">Orders</span>
+          </Link>
 
-          {/* Show New Order if permitted */}
-          {hasPermission('feat-3') && (
-            <div className="relative -top-5">
-              <Link to="/orders/new">
-                <div className="w-14 h-14 rounded-full bg-primary text-primary-foreground flex items-center justify-center shadow-lg hover:scale-105 transition-transform">
-                  <PlusCircle className="w-8 h-8" />
-                </div>
-              </Link>
-            </div>
-          )}
-
-          {/* Show Customers if permitted */}
-          {hasPermission('feat-4') && (
-            <Link 
-              to="/customers" 
-              className={`flex flex-col items-center justify-center w-full h-full space-y-1 ${
-                isActive('/customers') ? 'text-primary' : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              <Users className="w-5 h-5" />
-              <span className="text-[10px] font-medium">Cust</span>
+          {/* New Order Button */}
+          <div className="relative -top-5">
+            <Link to="/orders/new">
+              <div className="w-14 h-14 rounded-full bg-primary text-primary-foreground flex items-center justify-center shadow-lg hover:scale-105 transition-transform">
+                <PlusCircle className="w-8 h-8" />
+              </div>
             </Link>
-          )}
+          </div>
+
+          {/* Customers */}
+          <Link 
+            to="/customers" 
+            className={`flex flex-col items-center justify-center w-full h-full space-y-1 ${
+              isActive('/customers') ? 'text-primary' : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            <Users className="w-5 h-5" />
+            <span className="text-[10px] font-medium">Cust</span>
+          </Link>
 
           <Sheet>
             <SheetTrigger asChild>
