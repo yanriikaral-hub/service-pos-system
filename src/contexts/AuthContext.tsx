@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useLazyQuery } from '@animaapp/playground-react-sdk';
+import { supabase } from '@/lib/supabase';
+import type { Employee, Division, Branch } from '@/lib/supabase';
 import type { AuthUser } from '@/types/auth';
 
 type AuthContextType = {
@@ -19,11 +20,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const navigate = useNavigate();
 
-  // SDK Hooks for querying data
-  const { query: queryEmployees } = useLazyQuery('Employee');
-  const { query: queryDivisions } = useLazyQuery('Division');
-  const { query: queryBranches } = useLazyQuery('Branch');
-
   useEffect(() => {
     // Check if user is already logged in
     const storedUser = localStorage.getItem('authUser');
@@ -37,24 +33,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setIsLoading(true);
     try {
       // 1. Find employee by username
-      const employees = await queryEmployees({
-        where: { username: { eq: username } }
-      });
+      const { data: employees, error: employeeError } = await supabase
+        .from('employees')
+        .select('*')
+        .eq('username', username)
+        .limit(1);
+
+      if (employeeError) throw employeeError;
 
       if (!employees || employees.length === 0) {
         throw new Error('Username tidak ditemukan');
       }
 
-      const employee = employees[0];
+      const employee = employees[0] as Employee;
 
-      // 2. Verify password (RESTORED)
-      // Note: In a real production app, use bcrypt hashing. 
-      // Here we compare plain text as requested for the "standard app" requirement.
+      // 2. Verify password
       if (employee.password !== password) {
         throw new Error('Password salah');
       }
 
-      if (!employee.isActive) {
+      if (!employee.is_active) {
         throw new Error('Akun ini telah dinonaktifkan');
       }
 
@@ -63,28 +61,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       let branchName = 'Unknown';
       let allowedFeatures: string[] = [];
 
-      if (employee.divisionId) {
+      if (employee.division_id) {
         try {
-          const division = await queryDivisions(employee.divisionId);
-          if (division) {
-            divisionName = division.name;
-            // Parse features JSON string to array
-            try {
-              allowedFeatures = JSON.parse(division.features || '[]');
-            } catch (e) {
-              console.error('Error parsing division features', e);
-              allowedFeatures = [];
-            }
+          const { data: division, error: divisionError } = await supabase
+            .from('divisions')
+            .select('*')
+            .eq('id', employee.division_id)
+            .single();
+
+          if (!divisionError && division) {
+            const div = division as Division;
+            divisionName = div.name;
+            allowedFeatures = Array.isArray(div.features) ? div.features : [];
           }
         } catch (e) {
           console.error('Failed to fetch division', e);
         }
       }
 
-      if (employee.branchId) {
+      if (employee.branch_id) {
         try {
-          const branch = await queryBranches(employee.branchId);
-          if (branch) branchName = branch.name;
+          const { data: branch, error: branchError } = await supabase
+            .from('branches')
+            .select('*')
+            .eq('id', employee.branch_id)
+            .single();
+
+          if (!branchError && branch) {
+            branchName = (branch as Branch).name;
+          }
         } catch (e) {
           console.error('Failed to fetch branch', e);
         }
@@ -93,11 +98,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // 4. Create session
       const authUser: AuthUser = {
         id: employee.id,
-        fullName: employee.fullName,
+        fullName: employee.full_name,
         username: employee.username,
-        divisionId: employee.divisionId,
+        divisionId: employee.division_id || '',
         divisionName,
-        branchId: employee.branchId,
+        branchId: employee.branch_id || '',
         branchName,
         role: divisionName.toLowerCase(),
         features: allowedFeatures,
@@ -106,7 +111,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(authUser);
       localStorage.setItem('authUser', JSON.stringify(authUser));
       navigate('/');
-      
     } catch (error: any) {
       console.error('Login error:', error);
       throw new Error(error.message || 'Login gagal');
@@ -123,10 +127,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const hasPermission = (featureId: string): boolean => {
     if (!user) return false;
-    
+
     // Owner always has access
     if (user.username === 'yanri' || user.divisionName === 'Owner') return true;
-    
+
     // Check if featureId exists in user's allowed features
     return user.features.includes(featureId);
   };

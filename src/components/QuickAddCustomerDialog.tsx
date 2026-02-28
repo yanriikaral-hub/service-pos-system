@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useMutation, useQuery } from '@animaapp/playground-react-sdk';
+import { useMutation } from '@animaapp/playground-react-sdk';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -11,18 +11,20 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
-import { UserPlus } from 'lucide-react';
 
 interface QuickAddCustomerDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onCustomerAdded?: (customer: any) => void;
+  onCustomerAdded?: (customer: Customer) => void;
 }
 
-export default function QuickAddCustomerDialog({ open, onOpenChange, onCustomerAdded }: QuickAddCustomerDialogProps) {
+export default function QuickAddCustomerDialog({
+  open,
+  onOpenChange,
+  onCustomerAdded,
+}: QuickAddCustomerDialogProps) {
   const { toast } = useToast();
   const { create, isPending } = useMutation('Customer');
-  const { data: existingCustomers } = useQuery('Customer');
   
   const [formData, setFormData] = useState({
     name: '',
@@ -33,26 +35,10 @@ export default function QuickAddCustomerDialog({ open, onOpenChange, onCustomerA
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!formData.name || !formData.phone || !formData.email) {
+    if (!formData.name || !formData.phone) {
       toast({
         title: 'Validation Error',
-        description: 'Please fill in all required fields.',
-        variant: 'destructive',
-      });
-      return;
-    }
-
-    // Check for duplicate phone + name
-    const duplicate = existingCustomers?.find(
-      customer => 
-        customer.phone === formData.phone && 
-        customer.name.toLowerCase() === formData.name.toLowerCase()
-    );
-
-    if (duplicate) {
-      toast({
-        title: 'Duplicate Customer',
-        description: `Customer with name "${duplicate.name}" and phone "${duplicate.phone}" already exists. Please use the existing customer.`,
+        description: 'Name and phone are required.',
         variant: 'destructive',
       });
       return;
@@ -60,15 +46,14 @@ export default function QuickAddCustomerDialog({ open, onOpenChange, onCustomerA
 
     try {
       const newCustomer = await create({
-        ...formData,
+        name: formData.name,
+        phone: formData.phone,
+        email: formData.email || `${formData.phone}@temp.com`,
         totalOrders: 0,
         totalSpent: 0,
         lastVisit: new Date(),
-        trend: 0
+        trend: 0,
       });
-
-      // Log activity
-      await logActivity('create_customer', `Added new customer: ${formData.name}`);
 
       toast({
         title: 'Customer Added',
@@ -79,7 +64,7 @@ export default function QuickAddCustomerDialog({ open, onOpenChange, onCustomerA
       onOpenChange(false);
       
       if (onCustomerAdded) {
-        onCustomerAdded(newCustomer);
+        onCustomerAdded(newCustomer as any);
       }
     } catch (err) {
       toast({
@@ -90,22 +75,13 @@ export default function QuickAddCustomerDialog({ open, onOpenChange, onCustomerA
     }
   };
 
-  const logActivity = async (action: string, description: string) => {
-    const user = JSON.parse(localStorage.getItem('user') || '{}');
-    // This would be implemented with ActivityLog entity
-    console.log('Activity:', { action, description, user: user.name, timestamp: new Date() });
-  };
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="bg-card text-card-foreground border-border">
         <DialogHeader>
-          <DialogTitle className="text-card-foreground text-h2 font-semibold flex items-center gap-2">
-            <UserPlus className="w-5 h-5" />
-            Quick Add Customer
-          </DialogTitle>
+          <DialogTitle className="text-card-foreground text-h2 font-semibold">Quick Add Customer</DialogTitle>
           <DialogDescription className="text-muted-foreground text-body font-normal">
-            Add a new customer quickly while creating an order.
+            Quickly add a new customer with basic information.
           </DialogDescription>
         </DialogHeader>
 
@@ -126,22 +102,21 @@ export default function QuickAddCustomerDialog({ open, onOpenChange, onCustomerA
 
           <div>
             <Label htmlFor="quick-customer-phone" className="text-foreground text-body-sm font-normal mb-2 block">
-              WhatsApp Number *
+              Phone *
             </Label>
             <Input
               id="quick-customer-phone"
               value={formData.phone}
               onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-              placeholder="628123456789"
+              placeholder="(555) 123-4567"
               className="bg-background text-foreground border-input"
               required
             />
-            <p className="text-xs text-muted-foreground mt-1">Format: 628xxx (without +)</p>
           </div>
 
           <div>
             <Label htmlFor="quick-customer-email" className="text-foreground text-body-sm font-normal mb-2 block">
-              Email *
+              Email (Optional)
             </Label>
             <Input
               id="quick-customer-email"
@@ -150,7 +125,6 @@ export default function QuickAddCustomerDialog({ open, onOpenChange, onCustomerA
               onChange={(e) => setFormData({ ...formData, email: e.target.value })}
               placeholder="john@email.com"
               className="bg-background text-foreground border-input"
-              required
             />
           </div>
 

@@ -10,13 +10,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 
 interface AddStaffDialogProps {
@@ -30,15 +23,16 @@ export default function AddStaffDialog({ open, onOpenChange }: AddStaffDialogPro
   
   const [formData, setFormData] = useState({
     name: '',
-    role: 'Technician',
-    status: 'active',
-    commissionTarget: 3000
+    role: '',
+    phone: '',
+    email: '',
+    commission_rate: 0,
   });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!formData.name || !formData.role) {
+    if (!formData.name || !formData.role || !formData.phone || !formData.email) {
       toast({
         title: 'Validation Error',
         description: 'Please fill in all required fields.',
@@ -51,11 +45,14 @@ export default function AddStaffDialog({ open, onOpenChange }: AddStaffDialogPro
       await create({
         name: formData.name,
         role: formData.role,
-        status: formData.status,
+        phone: formData.phone,
+        email: formData.email,
+        commissionRate: formData.commission_rate,
+        status: 'active',
         completedJobs: 0,
         activeJobs: 0,
         commission: 0,
-        commissionTarget: formData.commissionTarget
+        commissionTarget: 0,
       });
 
       toast({
@@ -63,12 +60,7 @@ export default function AddStaffDialog({ open, onOpenChange }: AddStaffDialogPro
         description: 'New staff member has been added successfully.',
       });
 
-      setFormData({
-        name: '',
-        role: 'Technician',
-        status: 'active',
-        commissionTarget: 3000
-      });
+      setFormData({ name: '', role: '', phone: '', email: '', commission_rate: 0 });
       onOpenChange(false);
     } catch (err) {
       toast({
@@ -83,9 +75,9 @@ export default function AddStaffDialog({ open, onOpenChange }: AddStaffDialogPro
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="bg-card text-card-foreground border-border">
         <DialogHeader>
-          <DialogTitle className="text-card-foreground text-h2 font-semibold">Add New Staff Member</DialogTitle>
+          <DialogTitle className="text-card-foreground text-h2 font-semibold">Add New Staff</DialogTitle>
           <DialogDescription className="text-muted-foreground text-body font-normal">
-            Enter staff member information to add them to your team.
+            Enter staff member information.
           </DialogDescription>
         </DialogHeader>
 
@@ -108,44 +100,55 @@ export default function AddStaffDialog({ open, onOpenChange }: AddStaffDialogPro
             <Label htmlFor="staff-role" className="text-foreground text-body-sm font-normal mb-2 block">
               Role *
             </Label>
-            <Select value={formData.role} onValueChange={(value) => setFormData({ ...formData, role: value })}>
-              <SelectTrigger id="staff-role" className="bg-background text-foreground border-input">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent className="bg-popover text-popover-foreground border-border">
-                <SelectItem value="Senior Technician" className="text-foreground cursor-pointer">Senior Technician</SelectItem>
-                <SelectItem value="Technician" className="text-foreground cursor-pointer">Technician</SelectItem>
-                <SelectItem value="Junior Technician" className="text-foreground cursor-pointer">Junior Technician</SelectItem>
-                <SelectItem value="Specialist" className="text-foreground cursor-pointer">Specialist</SelectItem>
-              </SelectContent>
-            </Select>
+            <Input
+              id="staff-role"
+              value={formData.role}
+              onChange={(e) => setFormData({ ...formData, role: e.target.value })}
+              placeholder="Senior Technician"
+              className="bg-background text-foreground border-input"
+              required
+            />
           </div>
 
           <div>
-            <Label htmlFor="staff-status" className="text-foreground text-body-sm font-normal mb-2 block">
-              Status *
-            </Label>
-            <Select value={formData.status} onValueChange={(value) => setFormData({ ...formData, status: value })}>
-              <SelectTrigger id="staff-status" className="bg-background text-foreground border-input">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent className="bg-popover text-popover-foreground border-border">
-                <SelectItem value="active" className="text-foreground cursor-pointer">Active</SelectItem>
-                <SelectItem value="inactive" className="text-foreground cursor-pointer">Inactive</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div>
-            <Label htmlFor="commission-target" className="text-foreground text-body-sm font-normal mb-2 block">
-              Commission Target ($)
+            <Label htmlFor="staff-phone" className="text-foreground text-body-sm font-normal mb-2 block">
+              Phone *
             </Label>
             <Input
-              id="commission-target"
+              id="staff-phone"
+              value={formData.phone}
+              onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+              placeholder="(555) 123-4567"
+              className="bg-background text-foreground border-input"
+              required
+            />
+          </div>
+
+          <div>
+            <Label htmlFor="staff-email" className="text-foreground text-body-sm font-normal mb-2 block">
+              Email *
+            </Label>
+            <Input
+              id="staff-email"
+              type="email"
+              value={formData.email}
+              onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+              placeholder="john@email.com"
+              className="bg-background text-foreground border-input"
+              required
+            />
+          </div>
+
+          <div>
+            <Label htmlFor="commission-rate" className="text-foreground text-body-sm font-normal mb-2 block">
+              Commission Rate (%)
+            </Label>
+            <Input
+              id="commission-rate"
               type="number"
-              min="0"
-              value={formData.commissionTarget}
-              onChange={(e) => setFormData({ ...formData, commissionTarget: parseInt(e.target.value) || 0 })}
+              value={formData.commission_rate}
+              onChange={(e) => setFormData({ ...formData, commission_rate: parseFloat(e.target.value) })}
+              placeholder="10"
               className="bg-background text-foreground border-input"
             />
           </div>
@@ -156,7 +159,7 @@ export default function AddStaffDialog({ open, onOpenChange }: AddStaffDialogPro
               disabled={isPending}
               className="flex-1 bg-primary text-primary-foreground hover:bg-primary-hover font-normal"
             >
-              {isPending ? 'Adding...' : 'Add Staff Member'}
+              {isPending ? 'Adding...' : 'Add Staff'}
             </Button>
             <Button
               type="button"

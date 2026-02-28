@@ -10,17 +10,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 
 interface EditStaffDialogProps {
-  staff: any;
+  staff: any | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
@@ -32,11 +25,10 @@ export default function EditStaffDialog({ staff, open, onOpenChange }: EditStaff
   const [formData, setFormData] = useState({
     name: '',
     role: '',
-    status: '',
-    completedJobs: 0,
-    activeJobs: 0,
-    commission: 0,
-    commissionTarget: 0
+    phone: '',
+    email: '',
+    commission_rate: 0,
+    status: 'active',
   });
 
   useEffect(() => {
@@ -44,11 +36,10 @@ export default function EditStaffDialog({ staff, open, onOpenChange }: EditStaff
       setFormData({
         name: staff.name,
         role: staff.role,
+        phone: staff.phone,
+        email: staff.email,
+        commission_rate: staff.commissionRate || 0,
         status: staff.status,
-        completedJobs: staff.completedJobs,
-        activeJobs: staff.activeJobs,
-        commission: staff.commission,
-        commissionTarget: staff.commissionTarget
       });
     }
   }, [staff]);
@@ -56,7 +47,9 @@ export default function EditStaffDialog({ staff, open, onOpenChange }: EditStaff
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!formData.name || !formData.role) {
+    if (!staff) return;
+
+    if (!formData.name || !formData.role || !formData.phone || !formData.email) {
       toast({
         title: 'Validation Error',
         description: 'Please fill in all required fields.',
@@ -66,7 +59,14 @@ export default function EditStaffDialog({ staff, open, onOpenChange }: EditStaff
     }
 
     try {
-      await update(staff.id, formData);
+      await update(staff.id, {
+        name: formData.name,
+        role: formData.role,
+        phone: formData.phone,
+        email: formData.email,
+        commissionRate: formData.commission_rate,
+        status: formData.status,
+      });
 
       toast({
         title: 'Staff Updated',
@@ -87,7 +87,7 @@ export default function EditStaffDialog({ staff, open, onOpenChange }: EditStaff
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="bg-card text-card-foreground border-border">
         <DialogHeader>
-          <DialogTitle className="text-card-foreground text-h2 font-semibold">Edit Staff Member</DialogTitle>
+          <DialogTitle className="text-card-foreground text-h2 font-semibold">Edit Staff</DialogTitle>
           <DialogDescription className="text-muted-foreground text-body font-normal">
             Update staff member information.
           </DialogDescription>
@@ -102,6 +102,7 @@ export default function EditStaffDialog({ staff, open, onOpenChange }: EditStaff
               id="edit-staff-name"
               value={formData.name}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+              placeholder="John Doe"
               className="bg-background text-foreground border-input"
               required
             />
@@ -111,92 +112,57 @@ export default function EditStaffDialog({ staff, open, onOpenChange }: EditStaff
             <Label htmlFor="edit-staff-role" className="text-foreground text-body-sm font-normal mb-2 block">
               Role *
             </Label>
-            <Select value={formData.role} onValueChange={(value) => setFormData({ ...formData, role: value })}>
-              <SelectTrigger id="edit-staff-role" className="bg-background text-foreground border-input">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent className="bg-popover text-popover-foreground border-border">
-                <SelectItem value="Senior Technician" className="text-foreground cursor-pointer">Senior Technician</SelectItem>
-                <SelectItem value="Technician" className="text-foreground cursor-pointer">Technician</SelectItem>
-                <SelectItem value="Junior Technician" className="text-foreground cursor-pointer">Junior Technician</SelectItem>
-                <SelectItem value="Specialist" className="text-foreground cursor-pointer">Specialist</SelectItem>
-              </SelectContent>
-            </Select>
+            <Input
+              id="edit-staff-role"
+              value={formData.role}
+              onChange={(e) => setFormData({ ...formData, role: e.target.value })}
+              placeholder="Senior Technician"
+              className="bg-background text-foreground border-input"
+              required
+            />
           </div>
 
           <div>
-            <Label htmlFor="edit-staff-status" className="text-foreground text-body-sm font-normal mb-2 block">
-              Status *
+            <Label htmlFor="edit-staff-phone" className="text-foreground text-body-sm font-normal mb-2 block">
+              Phone *
             </Label>
-            <Select value={formData.status} onValueChange={(value) => setFormData({ ...formData, status: value })}>
-              <SelectTrigger id="edit-staff-status" className="bg-background text-foreground border-input">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent className="bg-popover text-popover-foreground border-border">
-                <SelectItem value="active" className="text-foreground cursor-pointer">Active</SelectItem>
-                <SelectItem value="inactive" className="text-foreground cursor-pointer">Inactive</SelectItem>
-              </SelectContent>
-            </Select>
+            <Input
+              id="edit-staff-phone"
+              value={formData.phone}
+              onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+              placeholder="(555) 123-4567"
+              className="bg-background text-foreground border-input"
+              required
+            />
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <Label htmlFor="edit-completed-jobs" className="text-foreground text-body-sm font-normal mb-2 block">
-                Completed Jobs
-              </Label>
-              <Input
-                id="edit-completed-jobs"
-                type="number"
-                min="0"
-                value={formData.completedJobs}
-                onChange={(e) => setFormData({ ...formData, completedJobs: parseInt(e.target.value) || 0 })}
-                className="bg-background text-foreground border-input"
-              />
-            </div>
-
-            <div>
-              <Label htmlFor="edit-active-jobs" className="text-foreground text-body-sm font-normal mb-2 block">
-                Active Jobs
-              </Label>
-              <Input
-                id="edit-active-jobs"
-                type="number"
-                min="0"
-                value={formData.activeJobs}
-                onChange={(e) => setFormData({ ...formData, activeJobs: parseInt(e.target.value) || 0 })}
-                className="bg-background text-foreground border-input"
-              />
-            </div>
+          <div>
+            <Label htmlFor="edit-staff-email" className="text-foreground text-body-sm font-normal mb-2 block">
+              Email *
+            </Label>
+            <Input
+              id="edit-staff-email"
+              type="email"
+              value={formData.email}
+              onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+              placeholder="john@email.com"
+              className="bg-background text-foreground border-input"
+              required
+            />
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <Label htmlFor="edit-commission" className="text-foreground text-body-sm font-normal mb-2 block">
-                Commission ($)
-              </Label>
-              <Input
-                id="edit-commission"
-                type="number"
-                min="0"
-                value={formData.commission}
-                onChange={(e) => setFormData({ ...formData, commission: parseInt(e.target.value) || 0 })}
-                className="bg-background text-foreground border-input"
-              />
-            </div>
-
-            <div>
-              <Label htmlFor="edit-commission-target" className="text-foreground text-body-sm font-normal mb-2 block">
-                Target ($)
-              </Label>
-              <Input
-                id="edit-commission-target"
-                type="number"
-                min="0"
-                value={formData.commissionTarget}
-                onChange={(e) => setFormData({ ...formData, commissionTarget: parseInt(e.target.value) || 0 })}
-                className="bg-background text-foreground border-input"
-              />
-            </div>
+          <div>
+            <Label htmlFor="edit-commission-rate" className="text-foreground text-body-sm font-normal mb-2 block">
+              Commission Rate (%)
+            </Label>
+            <Input
+              id="edit-commission-rate"
+              type="number"
+              value={formData.commission_rate}
+              onChange={(e) => setFormData({ ...formData, commission_rate: parseFloat(e.target.value) })}
+              placeholder="10"
+              className="bg-background text-foreground border-input"
+            />
           </div>
 
           <div className="flex gap-3 pt-4">
@@ -205,7 +171,7 @@ export default function EditStaffDialog({ staff, open, onOpenChange }: EditStaff
               disabled={isPending}
               className="flex-1 bg-primary text-primary-foreground hover:bg-primary-hover font-normal"
             >
-              {isPending ? 'Updating...' : 'Update Staff Member'}
+              {isPending ? 'Updating...' : 'Update Staff'}
             </Button>
             <Button
               type="button"

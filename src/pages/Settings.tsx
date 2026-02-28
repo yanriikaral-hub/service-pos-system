@@ -1,317 +1,361 @@
 import { useState, useEffect } from 'react';
-import { useQuery, useMutation } from '@animaapp/playground-react-sdk';
-import { Card } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Settings as SettingsIcon, Save, Building, Bot, Eye, EyeOff } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { supabase } from '@/lib/supabase';
+import { Eye, EyeOff } from 'lucide-react';
 
 export default function Settings() {
   const { toast } = useToast();
-  const [storeInfo, setStoreInfo] = useState({
-    storeName: 'NEVRA POS SERVICE',
-    address: 'Jl. Contoh No. 123, Jakarta',
-    phone: '0812-3456-7890',
-    email: 'admin@nevra.com',
-    footerNote: 'Terima kasih atas kepercayaan Anda'
-  });
 
-  const [aiConfig, setAiConfig] = useState({
-    apiKey: '',
-    provider: 'openai',
-    modelName: 'gpt-4',
-    systemPrompt: 'You are a helpful AI assistant for a garage management system. You can provide information about inventory, orders, and technical support.',
-    isActive: true
-  });
+  // Store Settings State
+  const [storeName, setStoreName] = useState('');
+  const [address, setAddress] = useState('');
+  const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
+  const [footerNote, setFooterNote] = useState('');
+  const [storeSettingId, setStoreSettingId] = useState<string | null>(null);
 
+  // AI Config State
+  const [apiKey, setApiKey] = useState('');
   const [showApiKey, setShowApiKey] = useState(false);
+  const [provider, setProvider] = useState('openai');
+  const [modelName, setModelName] = useState('gpt-4');
+  const [systemPrompt, setSystemPrompt] = useState('');
+  const [aiConfigId, setAiConfigId] = useState<string | null>(null);
 
-  // Fetch settings from backend
-  const { data: settings, isPending } = useQuery('StoreSetting');
-  const { create, update, isPending: isSaving } = useMutation('StoreSetting');
+  // Loading states
+  const [isLoadingStore, setIsLoadingStore] = useState(true);
+  const [isLoadingAI, setIsLoadingAI] = useState(true);
+  const [isSavingStore, setIsSavingStore] = useState(false);
+  const [isSavingAI, setIsSavingAI] = useState(false);
 
-  // Fetch AI config from backend
-  const { data: aiConfigs, isPending: isLoadingAI } = useQuery('AIConfig');
-  const { create: createAI, update: updateAI, isPending: isSavingAI } = useMutation('AIConfig');
-
+  // Load Store Settings
   useEffect(() => {
-    if (settings && settings.length > 0) {
-      const current = settings[0];
-      setStoreInfo({
-        storeName: current.storeName,
-        address: current.address,
-        phone: current.phone,
-        email: current.email,
-        footerNote: current.footerNote
-      });
-    }
-  }, [settings]);
+    loadStoreSettings();
+  }, []);
 
+  // Load AI Config
   useEffect(() => {
-    if (aiConfigs && aiConfigs.length > 0) {
-      const current = aiConfigs[0];
-      setAiConfig({
-        apiKey: current.apiKey,
-        provider: current.provider,
-        modelName: current.modelName,
-        systemPrompt: current.systemPrompt,
-        isActive: current.isActive
-      });
-    }
-  }, [aiConfigs]);
+    loadAIConfig();
+  }, []);
 
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
-    
+  const loadStoreSettings = async () => {
     try {
-      if (settings && settings.length > 0) {
-        // Update existing
-        await update(settings[0].id, storeInfo);
-      } else {
-        // Create new
-        await create(storeInfo);
+      setIsLoadingStore(true);
+      const { data, error } = await supabase
+        .from('store_settings')
+        .select('*')
+        .limit(1)
+        .single();
+
+      if (error && error.code !== 'PGRST116') {
+        throw error;
       }
 
-      // Also save to localStorage for offline fallback/quick access
-      localStorage.setItem('storeSettings', JSON.stringify({
-        name: storeInfo.storeName, // Map storeName to name for legacy compatibility
-        address: storeInfo.address,
-        phone: storeInfo.phone,
-        email: storeInfo.email,
-        footerNote: storeInfo.footerNote
-      }));
-
-      toast({
-        title: 'Settings Saved',
-        description: 'Store information has been updated in the database.',
-      });
-    } catch (err) {
+      if (data) {
+        setStoreSettingId(data.id);
+        setStoreName(data.store_name || '');
+        setAddress(data.address || '');
+        setPhone(data.phone || '');
+        setEmail(data.email || '');
+        setFooterNote(data.footer_note || '');
+      }
+    } catch (error) {
+      console.error('Error loading store settings:', error);
       toast({
         title: 'Error',
-        description: 'Failed to save settings.',
+        description: 'Failed to load store settings',
         variant: 'destructive',
       });
+    } finally {
+      setIsLoadingStore(false);
     }
   };
 
-  const handleSaveAI = async (e: React.FormEvent) => {
-    e.preventDefault();
-    
+  const loadAIConfig = async () => {
     try {
-      if (aiConfigs && aiConfigs.length > 0) {
-        // Update existing
-        await updateAI(aiConfigs[0].id, aiConfig);
-      } else {
-        // Create new
-        await createAI(aiConfig);
+      setIsLoadingAI(true);
+      const { data, error } = await supabase
+        .from('ai_configs')
+        .select('*')
+        .eq('is_active', true)
+        .limit(1)
+        .single();
+
+      if (error && error.code !== 'PGRST116') {
+        throw error;
       }
 
-      toast({
-        title: 'AI Config Saved',
-        description: 'AI configuration has been updated successfully.',
-      });
-    } catch (err) {
+      if (data) {
+        setAiConfigId(data.id);
+        setApiKey(data.api_key || '');
+        setProvider(data.provider || 'openai');
+        setModelName(data.model_name || 'gpt-4');
+        setSystemPrompt(data.system_prompt || '');
+      }
+    } catch (error) {
+      console.error('Error loading AI config:', error);
       toast({
         title: 'Error',
-        description: 'Failed to save AI configuration.',
+        description: 'Failed to load AI configuration',
         variant: 'destructive',
       });
+    } finally {
+      setIsLoadingAI(false);
     }
   };
 
-  if (isPending || isLoadingAI) return <div className="p-8 text-center">Loading settings...</div>;
+  const handleSaveStoreSettings = async () => {
+    try {
+      setIsSavingStore(true);
+
+      const storeData = {
+        store_name: storeName,
+        address,
+        phone,
+        email,
+        footer_note: footerNote,
+      };
+
+      if (storeSettingId) {
+        const { error } = await supabase
+          .from('store_settings')
+          .update(storeData)
+          .eq('id', storeSettingId);
+
+        if (error) throw error;
+      } else {
+        const { data, error } = await supabase
+          .from('store_settings')
+          .insert([storeData])
+          .select()
+          .single();
+
+        if (error) throw error;
+        if (data) setStoreSettingId(data.id);
+      }
+
+      toast({
+        title: 'Success',
+        description: 'Store settings saved successfully',
+      });
+    } catch (error) {
+      console.error('Error saving store settings:', error);
+      toast({
+        title: 'Error',
+        description: 'Failed to save store settings',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsSavingStore(false);
+    }
+  };
+
+  const handleSaveAIConfig = async () => {
+    try {
+      setIsSavingAI(true);
+
+      const aiData = {
+        api_key: apiKey,
+        provider,
+        model_name: modelName,
+        system_prompt: systemPrompt,
+        is_active: true,
+      };
+
+      if (aiConfigId) {
+        const { error } = await supabase
+          .from('ai_configs')
+          .update(aiData)
+          .eq('id', aiConfigId);
+
+        if (error) throw error;
+      } else {
+        const { data, error } = await supabase
+          .from('ai_configs')
+          .insert([aiData])
+          .select()
+          .single();
+
+        if (error) throw error;
+        if (data) setAiConfigId(data.id);
+      }
+
+      toast({
+        title: 'Success',
+        description: 'AI configuration saved successfully',
+      });
+    } catch (error) {
+      console.error('Error saving AI config:', error);
+      toast({
+        title: 'Error',
+        description: 'Failed to save AI configuration',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsSavingAI(false);
+    }
+  };
+
+  if (isLoadingStore || isLoadingAI) {
+    return (
+      <div className="flex items-center justify-center h-full">
+        <div className="text-lg">Loading settings...</div>
+      </div>
+    );
+  }
 
   return (
-    <div className="max-w-[1440px] mx-auto px-6 py-8">
-      <div className="mb-8">
-        <h1 className="text-card-foreground text-h1 font-semibold mb-2 flex items-center gap-2">
-          <SettingsIcon className="w-8 h-8 text-primary" />
-          Settings
-        </h1>
-        <p className="text-muted-foreground text-body font-normal">Manage application and store configuration</p>
+    <div className="p-6 space-y-6">
+      <div>
+        <h1 className="text-3xl font-bold">Settings</h1>
+        <p className="text-muted-foreground">Manage your store and AI configuration</p>
       </div>
 
-      <div className="grid grid-cols-1 gap-6">
-        {/* AI Configuration Section */}
-        <Card className="p-6 bg-card border-border">
-          <div className="flex items-center gap-2 mb-6">
-            <Bot className="w-5 h-5 text-primary" />
-            <h2 className="text-xl font-semibold">AI Configuration</h2>
+      {/* Store Settings */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Store Information</CardTitle>
+          <CardDescription>
+            Configure your store details for invoices and receipts
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="storeName">Store Name</Label>
+            <Input
+              id="storeName"
+              value={storeName}
+              onChange={(e) => setStoreName(e.target.value)}
+              placeholder="My Garage"
+            />
           </div>
-          
-          <form onSubmit={handleSaveAI} className="space-y-4">
-            <div>
-              <Label>AI Provider</Label>
-              <Select 
-                value={aiConfig.provider} 
-                onValueChange={(value) => {
-                  setAiConfig({...aiConfig, provider: value});
-                  // Set default model based on provider
-                  if (value === 'openai') setAiConfig(prev => ({...prev, provider: value, modelName: 'gpt-4'}));
-                  if (value === 'gemini') setAiConfig(prev => ({...prev, provider: value, modelName: 'gemini-pro'}));
-                  if (value === 'claude') setAiConfig(prev => ({...prev, provider: value, modelName: 'claude-3-opus'}));
-                }}
+
+          <div className="space-y-2">
+            <Label htmlFor="address">Address</Label>
+            <Input
+              id="address"
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+              placeholder="123 Main St, City, Country"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="phone">Phone</Label>
+              <Input
+                id="phone"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="+1234567890"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="email">Email</Label>
+              <Input
+                id="email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="contact@mygarage.com"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="footerNote">Invoice Footer Note</Label>
+            <Textarea
+              id="footerNote"
+              value={footerNote}
+              onChange={(e) => setFooterNote(e.target.value)}
+              placeholder="Thank you for your business!"
+              rows={3}
+            />
+          </div>
+
+          <Button onClick={handleSaveStoreSettings} disabled={isSavingStore}>
+            {isSavingStore ? 'Saving...' : 'Save Store Settings'}
+          </Button>
+        </CardContent>
+      </Card>
+
+      {/* AI Configuration */}
+      <Card>
+        <CardHeader>
+          <CardTitle>AI Configuration</CardTitle>
+          <CardDescription>
+            Configure AI provider and model for the AI Chat feature
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="provider">AI Provider</Label>
+            <Select value={provider} onValueChange={setProvider}>
+              <SelectTrigger id="provider">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="openai">OpenAI</SelectItem>
+                <SelectItem value="gemini">Google Gemini</SelectItem>
+                <SelectItem value="claude">Anthropic Claude</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="apiKey">API Key</Label>
+            <div className="relative">
+              <Input
+                id="apiKey"
+                type={showApiKey ? 'text' : 'password'}
+                value={apiKey}
+                onChange={(e) => setApiKey(e.target.value)}
+                placeholder="sk-..."
+                className="pr-10"
+              />
+              <button
+                type="button"
+                onClick={() => setShowApiKey(!showApiKey)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
               >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select AI provider" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="openai">OpenAI (GPT-4, GPT-3.5)</SelectItem>
-                  <SelectItem value="gemini">Google Gemini</SelectItem>
-                  <SelectItem value="claude">Anthropic Claude</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div>
-              <Label>Model Name</Label>
-              <Input 
-                value={aiConfig.modelName} 
-                onChange={e => setAiConfig({...aiConfig, modelName: e.target.value})} 
-                placeholder="e.g., gpt-4, gemini-pro, claude-3-opus"
-              />
-              <p className="text-xs text-muted-foreground mt-1">
-                Specify the exact model name for your selected provider
-              </p>
-            </div>
-
-            <div>
-              <Label>API Key</Label>
-              <div className="relative">
-                <Input 
-                  type={showApiKey ? "text" : "password"}
-                  value={aiConfig.apiKey} 
-                  onChange={e => setAiConfig({...aiConfig, apiKey: e.target.value})} 
-                  placeholder="Enter your API key"
-                  className="pr-10"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowApiKey(!showApiKey)}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                >
-                  {showApiKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
-              </div>
-              <p className="text-xs text-muted-foreground mt-1">
-                Your API key is stored securely and never shared
-              </p>
-            </div>
-
-            <div>
-              <Label>System Prompt</Label>
-              <Textarea 
-                value={aiConfig.systemPrompt} 
-                onChange={e => setAiConfig({...aiConfig, systemPrompt: e.target.value})} 
-                placeholder="Define how the AI should behave and what context it should have..."
-                rows={6}
-              />
-              <p className="text-xs text-muted-foreground mt-1">
-                Customize the AI's behavior and knowledge about your business
-              </p>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                id="aiActive"
-                checked={aiConfig.isActive}
-                onChange={e => setAiConfig({...aiConfig, isActive: e.target.checked})}
-                className="w-4 h-4"
-              />
-              <Label htmlFor="aiActive" className="cursor-pointer">
-                Enable AI Assistant
-              </Label>
-            </div>
-            
-            <Button type="submit" className="w-full mt-4" disabled={isSavingAI}>
-              <Save className="w-4 h-4 mr-2" /> 
-              {isSavingAI ? 'Saving...' : 'Save AI Configuration'}
-            </Button>
-          </form>
-        </Card>
-
-        {/* Store Information and App Info */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <Card className="p-6 bg-card border-border">
-          <div className="flex items-center gap-2 mb-6">
-            <Building className="w-5 h-5 text-primary" />
-            <h2 className="text-xl font-semibold">Store Information</h2>
-          </div>
-          
-          <form onSubmit={handleSave} className="space-y-4">
-            <div>
-              <Label>Store Name</Label>
-              <Input 
-                value={storeInfo.storeName} 
-                onChange={e => setStoreInfo({...storeInfo, storeName: e.target.value})} 
-              />
-            </div>
-            <div>
-              <Label>Address</Label>
-              <Input 
-                value={storeInfo.address} 
-                onChange={e => setStoreInfo({...storeInfo, address: e.target.value})} 
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <Label>Phone / WhatsApp</Label>
-                <Input 
-                  value={storeInfo.phone} 
-                  onChange={e => setStoreInfo({...storeInfo, phone: e.target.value})} 
-                />
-              </div>
-              <div>
-                <Label>Email</Label>
-                <Input 
-                  value={storeInfo.email} 
-                  onChange={e => setStoreInfo({...storeInfo, email: e.target.value})} 
-                />
-              </div>
-            </div>
-            <div>
-              <Label>Invoice Footer Note</Label>
-              <Input 
-                value={storeInfo.footerNote} 
-                onChange={e => setStoreInfo({...storeInfo, footerNote: e.target.value})} 
-                placeholder="e.g. Barang yang sudah dibeli tidak dapat dikembalikan"
-              />
-            </div>
-            
-            <Button type="submit" className="w-full mt-4" disabled={isSaving}>
-              <Save className="w-4 h-4 mr-2" /> 
-              {isSaving ? 'Saving...' : 'Save Changes'}
-            </Button>
-          </form>
-        </Card>
-
-        <Card className="p-6 bg-card border-border">
-          <h2 className="text-xl font-semibold mb-4">Application Info</h2>
-          <div className="space-y-4 text-sm">
-            <div className="flex justify-between py-2 border-b border-border">
-              <span className="text-muted-foreground">Version</span>
-              <span>1.0.0 (Enterprise)</span>
-            </div>
-            <div className="flex justify-between py-2 border-b border-border">
-              <span className="text-muted-foreground">Build Date</span>
-              <span>{new Date().toLocaleDateString()}</span>
-            </div>
-            <div className="flex justify-between py-2 border-b border-border">
-              <span className="text-muted-foreground">License</span>
-              <span>Pro / Self-Hosted</span>
-            </div>
-            <div className="flex justify-between py-2 border-b border-border">
-              <span className="text-muted-foreground">Database Status</span>
-              <span className="text-green-500 font-medium">Connected (Real Data)</span>
+                {showApiKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
             </div>
           </div>
-        </Card>
-        </div>
-      </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="modelName">Model Name</Label>
+            <Input
+              id="modelName"
+              value={modelName}
+              onChange={(e) => setModelName(e.target.value)}
+              placeholder="gpt-4, gemini-pro, claude-3-opus"
+            />
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="systemPrompt">System Prompt</Label>
+            <Textarea
+              id="systemPrompt"
+              value={systemPrompt}
+              onChange={(e) => setSystemPrompt(e.target.value)}
+              placeholder="You are a helpful assistant for a garage management system..."
+              rows={6}
+            />
+          </div>
+
+          <Button onClick={handleSaveAIConfig} disabled={isSavingAI}>
+            {isSavingAI ? 'Saving...' : 'Save AI Configuration'}
+          </Button>
+        </CardContent>
+      </Card>
     </div>
   );
 }

@@ -18,6 +18,22 @@ You MUST maintain this file to track your work across messages. This is NON-NEGO
 </instructions>
 
 <changelog>
+### [2026-02-23] — Fixed Supabase Environment Configuration for Sandpack
+- Modified src/lib/supabase.ts to use process.env instead of import.meta.env (Sandpack compatibility)
+- Rewrote Settings.tsx with direct Supabase calls (no Anima SDK, no React Query)
+- Full Supabase migration maintained: removed all Anima SDK dependencies
+- Build error resolved: "Cannot use 'import.meta' outside a module"
+
+### [2026-02-23] — Fixed Settings.tsx Syntax Error
+- Removed stray `</parameter>` tag at end of src/pages/Settings.tsx causing build failure
+- Removed all __ANIMA_DBG__ debug console logs from Settings.tsx
+- Build error resolved: "Unexpected token" syntax error
+
+### [2026-02-23] — Re-fixed AnimaProvider Setup
+- AnimaProvider was removed from src/index.tsx causing QueryClient error
+- Restored AnimaProvider wrapper around App component
+- Build error resolved: "No QueryClient set, use QueryClientProvider to set one"
+
 ### [2026-02-20] — Project Restructure & Auth Removal
 - Removed login/auth system per user request - app now loads directly to Dashboard
 - Simplified App.tsx: removed ProtectedRoute, AuthProvider, Login/Signup routes

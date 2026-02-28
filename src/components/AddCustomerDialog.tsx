@@ -41,7 +41,9 @@ export default function AddCustomerDialog({ open, onOpenChange }: AddCustomerDia
 
     try {
       await create({
-        ...formData,
+        name: formData.name,
+        phone: formData.phone,
+        email: formData.email,
         totalOrders: 0,
         totalSpent: 0,
         lastVisit: new Date(),
